@@ -487,12 +487,13 @@ impl App {
         self.reload();
         let warning = report.warnings.first().cloned();
         let text = format!(
-            "已清理 {} 项（登记 {} · 缓存 {} · bili {} 条 {}）",
+            "已清理 {} 项（登记 {} · 缓存 {} · bili {} 条 {} · magic {} 个会话）",
             report.total(),
             report.registry,
             report.projcache,
             report.bili_records,
-            util::human_bytes(report.bili_bytes)
+            util::human_bytes(report.bili_bytes),
+            report.magic_sessions
         );
         match warning {
             Some(warning) => self.set_notice(NoticeKind::Warn, format!("{text} · {warning}")),

@@ -71,7 +71,7 @@ asclean config --init   # 写入默认配置
 | `空格` | 会话：勾选并下移；工作区：整组勾选 / 取消 |
 | `a` | 全选可见会话 / 取消全选 |
 | `d` | 删除（有勾选删勾选；工作区行删整个工作区） |
-| `X` | 清理残留（会话目录已不在，登记 / 渲染缓存 / billion-context 里还留着的记录） |
+| `X` | 清理残留（会话已删，登记 / 渲染缓存 / billion-context / magic-context 里还留着的记录） |
 | `Tab` / `Shift+Tab` | 切换客户端视图 |
 | `/` | 按标题、ID、目录、工作区过滤 |
 | `J` / `K` | 滚动右侧详情 |
@@ -149,15 +149,19 @@ Opencode 会话装过 magic-context 插件后，`context.db` 里会留下同名�
 
 - 会话行的客户端标记后带 `•`，详情面板显示隔间数、最后活动时间与数据库路径；
 - 工作区详情汇总该工作区里的 magic-context 隔间数；
-- 删除 Opencode 会话时，在同一个事务里删掉所有带 `session_id` 列的表里的对应行
-  （插件版本升级新增的表也能覆盖），不碰 `memories`、`workspaces` 等跨会话数据；
+- 删除 Opencode 会话时，先在一个事务里删掉所有带 `session_id` 或 `parent_session_id`
+  列的表里的对应行（插件版本升级新增的表也能覆盖）以及 `schema_migrations_meta` 里包含
+  该会话 id 的键，再清掉 `lkg-recovery-fences/` 里对应的栅栏和 `token-counts/` 的统计
+  缓存；不碰 `memories` 等跨会话数据；
 - 清理失败不会影响 Opencode 会话本身的删除，只在状态栏给出提示。
 
 插件本身只在收到 opencode 的 `session.deleted` 事件时清理；asclean 直接改库不产生
-这个事件，所以在删除流程里补做一次。
+这个事件，所以在删除流程里补做一次。旧会话只留下附带数据（例如恢复栅栏或统计缓存）
+而没有 `session_meta` 行时，也能被识别和清理。
 
-`asclean doctor` 会检查数据库、`-wal`/`-shm`、关联与残留记录、隔间总数。
-数据根可用 `ASCLEAN_MAGIC_DIR` 覆盖，指向目录或 `context.db` 都行。
+`asclean doctor` 会检查数据库、`-wal`/`-shm`、关联与残留会话（包括只在附带文件或迁移键
+里出现的会话 id）、隔间总数。数据根可用 `ASCLEAN_MAGIC_DIR` 覆盖，指向目录或
+`context.db` 都行。
 
 ## 配置
 
@@ -183,6 +187,11 @@ DSH 自己删会话时只删目录，工作区登记表、`storages/session_proj
 - `--dry-run` 只统计条数与可释放字节。
 
 旧版本 DSH 的会话目录名是裸 UUID、新版本带 `session-` 前缀，两种写法按同一会话处理。
+
+magic-context 里 Opencode 侧已经没有的会话记录也由 `asclean gc` 清理：包括带会话列的
+数据库行、`schema_migrations_meta` 里包含会话 id 的键、`lkg-recovery-fences/` 栅栏和
+`token-counts/` 统计缓存。判断依据是当前扫描到的 Opencode 会话；找不到可用的
+`opencode.db` 时跳过这一步，跨会话的 `memories` 不会被删除。
 
 ## 删除安全
 

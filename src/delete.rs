@@ -203,17 +203,24 @@ fn delete_opencode(session: &Session) -> Result<Outcome> {
         bail!("数据库里没有该会话，可能已被删除");
     }
     // magic-context 用同一个会话 id 记账；它在 opencode 里收到删除事件才
-    // 会自己清，asclean 直接改库不产生事件，所以这里补一刀。
+    // 会自己清，asclean 直接改库不产生事件，所以这里补一刀。即使 session_meta
+    // 里已经没有该会话，也可能还留着 dream_runs / 栅栏 / token 缓存。
     let mut warnings = Vec::new();
-    if let Some(meta) = &session.magic
-        && let Err(error) = crate::magic::delete_session(&meta.db, &session.id)
-    {
-        warnings.push(format!(
-            "Opencode 会话已删除，但 magic-context 数据没清理干净：{error:#}"
-        ));
+    let mut extra_bytes = 0u64;
+    let databases = match &session.magic {
+        Some(meta) => vec![meta.db.clone()],
+        None => crate::magic::databases(),
+    };
+    for db in databases {
+        match crate::magic::delete_session(&db, &session.id) {
+            Ok(cleanup) => extra_bytes += cleanup.bytes,
+            Err(error) => warnings.push(format!(
+                "Opencode 会话已删除，但 magic-context 数据没清理干净：{error:#}"
+            )),
+        }
     }
     Ok(Outcome {
-        bytes: session.bytes,
+        bytes: session.bytes + extra_bytes,
         warnings,
     })
 }

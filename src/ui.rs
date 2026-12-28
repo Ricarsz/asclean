@@ -752,6 +752,13 @@ fn draw_cleanup_confirm(
             ),
             Style::default().fg(palette.text),
         )),
+        Line::from(Span::styled(
+            format!(
+                "  magic-context     {} 个会话（{} 行 · {} 个文件）",
+                report.magic_sessions, report.magic_rows, report.magic_files
+            ),
+            Style::default().fg(palette.text),
+        )),
     ];
     for warning in report.warnings.iter().take(3) {
         body.push(Line::from(Span::styled(
@@ -1019,7 +1026,7 @@ fn draw_help(frame: &mut Frame, app: &mut App, area: Rect, palette: Palette) {
         Style::default().fg(palette.dim),
     )));
     lines.push(Line::from(Span::styled(
-        "~/.local/share/cortexkit/magic-context/context.db 里的全部记录。",
+        "context.db 里该会话的行、迁移键，以及恢复栅栏和 token 统计缓存。",
         Style::default().fg(palette.dim),
     )));
     lines.push(Line::from(""));
@@ -1373,6 +1380,9 @@ mod render_tests {
         report.projcache = 3;
         report.bili_records = 1;
         report.bili_bytes = 4096;
+        report.magic_sessions = 2;
+        report.magic_rows = 5;
+        report.magic_files = 1;
         app.modal = Some(Confirm {
             target: ConfirmTarget::Cleanup(report),
             dry_run: false,
@@ -1381,6 +1391,7 @@ mod render_tests {
         assert!(text.contains("清理残留"), "{text}");
         assert!(text.contains("工作区登记"), "{text}");
         assert!(text.contains("billion-context"), "{text}");
+        assert!(text.contains("magic-context"), "{text}");
         assert!(text.contains("不会删除仍在的会话"), "{text}");
     }
 

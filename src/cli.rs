@@ -699,6 +699,10 @@ fn gc_cmd(dry_run: bool, json: bool) -> Result<()> {
                 "projcache": report.projcache,
                 "bili_records": report.bili_records,
                 "bili_bytes": report.bili_bytes,
+                "magic_sessions": report.magic_sessions,
+                "magic_rows": report.magic_rows,
+                "magic_files": report.magic_files,
+                "magic_bytes": report.magic_bytes,
                 "warnings": report.warnings,
             }))?
         );
@@ -716,6 +720,13 @@ fn gc_cmd(dry_run: bool, json: bool) -> Result<()> {
         "  billion-context  {} 条（{}）",
         report.bili_records,
         util::human_bytes(report.bili_bytes)
+    );
+    println!(
+        "  magic-context    {} 个会话（{} 行 · {} 个文件 · {}）",
+        report.magic_sessions,
+        report.magic_rows,
+        report.magic_files,
+        util::human_bytes(report.magic_bytes)
     );
     for warning in &report.warnings {
         println!("  注意：{warning}");
@@ -864,12 +875,11 @@ fn doctor() -> Result<()> {
             }
             println!(
                 "  关联 Opencode 会话 {} 个 · 隔间 {} 个",
-                summary.sessions(),
-                summary.compartments
+                summary.linked, summary.compartments
             );
             if summary.orphans > 0 {
                 println!(
-                    "  残留 {} 个：magic-context 里还有、opencode 侧已找不到的会话记录（经 asclean 删除的会话不会留下这种记录）。",
+                    "  残留 {} 个会话：magic-context 里还有、opencode 侧已找不到的附带数据（可用 asclean gc 清理）。",
                     summary.orphans
                 );
             }
